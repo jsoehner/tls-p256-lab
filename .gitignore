@@ -1,0 +1,22 @@
+# Local lab artifacts & private keys (NEVER commit)
+testcerts/
+reports/
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+
+# Python & OS noise
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Environment & secrets
+.env
+.env.*
+*.log

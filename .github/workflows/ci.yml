@@ -1,0 +1,68 @@
+name: CI — TLS EC Posture Verification
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-scripts:
+    name: Verify Bash, PowerShell & Python Harnesses
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.12"
+
+      - name: Syntax check Bash runner
+        run: bash -n ./check-tls-ec.sh
+
+      - name: Run ephemeral local TLS 1.3 & TLS 1.2 end-to-end tests
+        run: |
+          set -Eeuo pipefail
+          TMPDIR="$(mktemp -d)"
+          trap 'kill "${P1:-}" "${P2:-}" 2>/dev/null || true; rm -rf "$TMPDIR"' EXIT
+
+          openssl ecparam -name prime256v1 -genkey -noout -out "$TMPDIR/p256.key"
+          openssl req -new -x509 -key "$TMPDIR/p256.key" -out "$TMPDIR/p256.crt" \
+            -days 1 -subj "/CN=localhost"
+
+          openssl s_server -accept 127.0.0.1:18443 -cert "$TMPDIR/p256.crt" -key "$TMPDIR/p256.key" -www >/dev/null 2>&1 &
+          P1=$!
+          openssl s_server -accept 127.0.0.1:18444 -cert "$TMPDIR/p256.crt" -key "$TMPDIR/p256.key" -no_tls1_3 -www >/dev/null 2>&1 &
+          P2=$!
+          sleep 1
+
+          # Bash zero-OpenSSL wire backend (expect MIGRATE = exit 1 for P-256 cert)
+          set +e
+          ./check-tls-ec.sh 127.0.0.1 18443 --insecure --no-color --backend wire
+          RC_WIRE_13=$?
+          ./check-tls-ec.sh 127.0.0.1 18444 --insecure --no-color --backend wire
+          RC_WIRE_12=$?
+          ./check-tls-ec.sh 127.0.0.1 18443 --insecure --no-color --backend bash-tcp
+          RC_TCP=$?
+          pwsh -NoProfile -File ./Check-TlsEc.ps1 -HostName 127.0.0.1 -Port 18443 -Insecure
+          RC_PWSH_13=$?
+          pwsh -NoProfile -File ./Check-TlsEc.ps1 -HostName 127.0.0.1 -Port 18444 -Insecure
+          RC_PWSH_12=$?
+          set -e
+
+          echo "Exit codes: wire13=$RC_WIRE_13 wire12=$RC_WIRE_12 tcp=$RC_TCP pwsh13=$RC_PWSH_13 pwsh12=$RC_PWSH_12"
+          test "$RC_WIRE_13" -eq 1
+          test "$RC_WIRE_12" -eq 1
+          test "$RC_TCP" -le 1
+          test "$RC_PWSH_13" -eq 1
+          test "$RC_PWSH_12" -eq 1
+
+      - name: Run Python ECDH key-validation battery
+        run: |
+          python3 -m pip install --quiet cryptography
+          python3 ./tools/p256_keycheck.py
