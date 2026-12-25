@@ -103,6 +103,7 @@ Use `--insecure` (Bash) or `-Insecure` (PowerShell) only for internal lab or man
 | Python single-host curve + cert probe | [tools/tls_p256_probe.py](../tools/tls_p256_probe.py) | Python 3 + `cryptography` |
 | Verify local crypto library rejects invalid-curve / infinity points | [tools/p256_keycheck.py](../tools/p256_keycheck.py) | Python 3 + `cryptography` |
 | Discover and audit an entire LAN subnet (`/24`) with Markdown reports | [tools/lan_tls_scanner.py](../tools/lan_tls_scanner.py) | Python 3 + `nmap` + OpenSSL |
+| Automated Domain-wide (e.g. *.scotiabank.com) Audit | [tools/scotiabank_orchestrator.py](../tools/scotiabank_orchestrator.py) | Python 3 + `dnspython` + `requests` |
 
 ---
 
@@ -121,3 +122,16 @@ flowchart LR
     style M4 fill:#1e293b,stroke:#0ea5e9,color:#ffffff
     style M5 fill:#1e293b,stroke:#10b981,color:#ffffff
 ```
+
+---
+
+## 11. How do I perform a domain-wide audit (e.g., *.scotiabank.com)?
+
+Use the [scotiabank_orchestrator.py](../tools/scotiabank_orchestrator.py) tool. 
+
+This tool automates the transition from "passive discovery" to "active audit" by:
+1. Finding all subdomains via Certificate Transparency (CT) logs.
+2. Filtering out Akamai-protected hosts (which are generally hardened and outside the immediate scope of manual remediation).
+3. Running the active `tls_p256_probe.py` on all remaining "direct" hosts.
+
+This allows security teams to quickly identify misconfigured internal app-tiers, legacy IIS servers, or unhardened load balancers that may still be supporting weak curves or non-PFS key exchange.

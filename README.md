@@ -35,6 +35,13 @@ Both root runners ([check-tls-ec.sh](check-tls-ec.sh) and [Check-TlsEc.ps1](Chec
 ./check-tls-ec.sh localhost 8443 --insecure --backend bash-tcp
 ```
 
+### TLS Orchestration (Domain-wide Audit)
+
+```bash
+# Run the Scotiabank orchestrator to automate discovery, Akamai filtering, and TLS auditing
+python3 tools/scotiabank_orchestrator.py scotiabank.com --out reports/scotiabank_full_audit.md
+```
+
 ### PowerShell (Windows 5.1 / PowerShell 7+ / Cross-Platform)
 
 ```powershell
