@@ -457,6 +457,8 @@ $script:capturedChain   = [System.Collections.Generic.List[PSCustomObject]]::new
 
 try {
     $tcp = [System.Net.Sockets.TcpClient]::new()
+    $tcp.ReceiveTimeout = $TimeoutSeconds * 1000
+    $tcp.SendTimeout    = $TimeoutSeconds * 1000
     $connectTask = $tcp.ConnectAsync($HostName, $Port)
     if (-not $connectTask.Wait($TimeoutSeconds * 1000)) {
         throw "TCP connection timed out after ${TimeoutSeconds}s"
@@ -485,10 +487,9 @@ try {
     }
 
     $ssl = [System.Net.Security.SslStream]::new($tcp.GetStream(), $false, $callback)
-    $authTask = $ssl.AuthenticateAsClientAsync($HostName)
-    if (-not $authTask.Wait($TimeoutSeconds * 1000)) {
-        throw "TLS handshake timed out after ${TimeoutSeconds}s"
-    }
+    # Synchronous AuthenticateAsClient ensures the PowerShell callback runs on
+    # the active Runspace thread (avoiding ThreadPool "no Runspace" failures).
+    $ssl.AuthenticateAsClient($HostName)
 
     $baseline.Protocol = $ssl.SslProtocol.ToString()
     $cipherSuite = if ($ssl.PSObject.Properties['NegotiatedCipherSuite']) {
